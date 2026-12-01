@@ -1,5 +1,5 @@
 {% assign first_clip = include.clips | first %}
-{% assign media_root = '/assets/multi-robot-planning-but-faster/scenarios/' | relative_url %}
+{% assign media_root = include.media_root | default: '/assets/multi-robot-planning-but-faster/scenarios/' | relative_url %}
 <figure class="scenario-gallery" data-scenario-gallery aria-label="{{ include.label | escape }}">
   <video id="{{ include.id }}" class="scenario-gallery__video" controls loop muted playsinline preload="none"
     aria-label="{{ first_clip.title | escape }}, {{ first_clip.robots }} robots, {{ first_clip.targets }} targets"
