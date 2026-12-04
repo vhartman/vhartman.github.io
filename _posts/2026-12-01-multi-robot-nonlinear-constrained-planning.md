@@ -126,9 +126,17 @@ we will first start with some convergence curves, and the profiles of the baseli
 
 [convergence curves]
 
+[profiles]
 
+And we then compare it to the optimized version:
+
+[convergence curves]
 
 [profiles]
+
+finally, for compelteness, here's the the convergence curves for all the scenarios shown above in the gallery:
+
+[...]
 
 # Conclusion
 
@@ -140,3 +148,7 @@ We also added a bunch of fun scenarios for anyone wanting to try things.
 As usual, it proved to be quite sensible to look at profiles from time to time during implementatio since various parts of the code took turns to be extremely inefficient:
 - Projection was slow at some point.
 - reinsertion of shortcuts was slow at some point.
+
+Additionally, we can again see that
+- The bottleneck does not seem to be the path quality itself anymore, but the fact that we are currently always sticking to one set of ik solutions instread of considering multiple: This is seemingly the biggest leverage to get better solutions
+- Sticking with the same order is likely also limiting.
