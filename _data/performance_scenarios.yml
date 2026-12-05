@@ -45,3 +45,21 @@ additional:
     title: Unpacking
     robots: 2
     targets: 8
+
+cuarms:
+  - file: cuarms.stack_4
+    title: Stack
+    robots: 2
+    targets: 8
+  - file: cuarms.pack_8
+    title: Pack
+    robots: 2
+    targets: 16
+  - file: cuarms.weld_4_10
+    title: Welding
+    robots: 4
+    targets: 10
+  - file: cuarms.weld_8_40
+    title: Welding
+    robots: 8
+    targets: 40

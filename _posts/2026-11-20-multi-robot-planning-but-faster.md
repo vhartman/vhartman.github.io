@@ -210,7 +210,7 @@ Overall, these things gave a ~5-10% improvement in final cost on longer runs, bu
 # Some more experiments
 
 cuArms compared against some of the construction scenes from the benchmark: the spiral tower scene with two and four robots, the truss scene and the cube scene (shown in the gallery below).
-Since no code is available at the time of this writing, and the paper talks of UR5 robots, while the benchmark uses UR10 robots, I am not sure how comparable the experiments will be.
+Since no code is available at the time of this writing, and the paper talks of UR5 robots, while the benchmark uses UR10 robots, I am not sure how comparable the experiments will be.{% include sidenote.html text='Addendum from the 5.12.2026: Code is now available on [github](https://github.com/NVlabs/cuarms), and proper comparisons can be found [at the bottom](#cuarms-comparison).'%}
 That being said, despite this, I'll optimistically assume that they used the exact setting with the same collision check resolution and the same IK solutions.
 
 Comparing the new updated runs of my planners with the reported curves from cuArms (extracted from the paper by your favourite LLM), we get those results:
@@ -376,3 +376,55 @@ Bold numbers always mark the best value per row.
 <tr><th scope="row">Cube</th><td class="group-start"><span class="decimal-number"><span>41</span><span>.</span><span>9</span></span></td><td><span class="decimal-number"><span>135</span><span>.</span><span>30</span></span></td><td class="group-start"><span class="decimal-number"><span>2</span><span>.</span><span>97</span></span></td><td><span class="decimal-number"><span>122</span><span>.</span><span>40</span></span></td><td class="group-start"><strong><span class="decimal-number"><span>0</span><span>.</span><span>547</span></span></strong></td><td><strong><span class="decimal-number"><span>114</span><span>.</span><span>88</span></span></strong></td></tr></tbody></table></div>
 <p class="table-note" id="appendix-table-note">Medians over completed runs; five seeds attempted per current backend. Final costs use different budgets: 30–180 s for the current runs, 100–1000 s for the published runs. Bold marks the best value at the displayed precision.</p>
 </div>
+
+#### Addendum 5.12.26: Comparison to published cuArms scenes {#cuarms-comparison}
+The code, and the scenes for cuArms are [now available](https://github.com/NVlabs/cuarms), and I spent some time{% include sidenote.html text='Mostly tokens, but also soem of my time actually.'%} setting up the scenes and comparing my planners to their results on their exact scenes.
+There are some details that had to be added in my planners and in the problems that I added to the benchmark to be exactly the same:
+- Cost: the cost that is reported below is the makespan:
+
+  $$\sum_i \max_{r\in\mathcal R} \Delta t_r^{(i)},$$
+
+  with
+
+  $$\Delta t_r = \max_j \frac{\lvert q_{r,j} - q'_{r,j}\rvert}{v_{\max,j}},$$
+
+  where $$v_{\max}$$ are the per-joint velocity limits.
+  This is very similar but not exactly the same as what we report above in all our plots already.
+  Similar to my planners, internally, cuArms optimizes makespan plus sum of robot completion times plus $$0.1\times$$ path distance, just with another weight.
+
+- Similar to what we did in [WRAP](https://vhartmann.com/wrap.html), cuArms adds a pre-pick skill, respectively enforces a linear cartesian approach path to the pick position. We do this by adding a pre-pick pose that is simply offset from the grasp position.
+
+- Each pick/place has multiple IK solutions. This is already supported by the goal sets we have.
+
+- The scenes in cuArms add some dwell time at the pick and the place poses of the robots in order to close the grippers. We add this by adding a rest-mode that introduces a progress variable, which linearly progresses for the dwell time (0.2s for all scenes except for the welding scenes, where the dwell time is 0.5s). 
+
+Finally, in addition to the path planning problem, cuArms wraps the planning problem into a search over schedules. We omit this here, and run only the first skeleton (the exact same skeleton that they also run as first skeleton) for our planner, while reporting the cost that cuArms obtained by taking the best cost over all schedules (the cost reported in their github readme). {% include sidenote.html text='As I do not have a GPU available here, I can sadly not run their code directly to ensure a fair comparison.'%}
+A selection of resulting plans can be seen here:{% include sidenote.html text='
+The keen observer will see here that the start positions and schedules are not the same as in the videos on the cuArms page.
+The videos on their website are comparisons to [ScheduleStream](https://schedulestream.github.io/), and not the exact scenes from the paper according to their readme.'%}
+
+{% include scenario-gallery.html clips=site.data.performance_scenarios.cuarms id="cuarms-scenario-video" label="cuArms scenarios" %}
+
+The resulting curves for the comparison of my planner{% include sidenote.html text='In the time between publishing this blog post, and adding this addendum, there were some minor implementation details in informed sampling, and in shortcutting that gave much better convergence behavior. Planner at [this commit](https://github.com/vhartman/multirobot-pathplanning-benchmark/commit/5d03595495ac1e23c73f927b85b0cf8ee5812db9).'%} with cuArms on the cuArms scenes are below:
+
+<figure style="margin:1.5rem 0;">
+<img src="{{ site.url }}/assets/multi-robot-planning-but-faster/cuarms-benchmarks-convergence-log-log.svg" alt="Five-seed median and interquartile task makespan convergence on eight cuArms tabletop and RoboBallet welding scenes using single-skeleton CoMotion (0.12 m approach lifts, 0.2 s / 0.5 s dwell times), compared against cuArms README final makespans and first-solution times. Logarithmic time and makespan axes." style="display:block;width:100%;">
+</figure>
+
+We can see that the conclusion from before holds up even for the corrected scenes: The naive composite BiRRT* that we introduced in this benchmark tends to be faster and tends to find the better solution given a fast collision checking backend.
+However, when increasing the number of robots, cuArms scales better, and at high target counts (i.e. more than ~20) also converges to the better solutions.
+
+For completeness, I also added the updated curves of the current planner to the assembly scenes that we looked at before already:
+
+<figure style="margin:1.5rem 0;">
+<img src="{{ site.url }}/assets/multi-robot-planning-but-faster/cuarms-assembly-rerun-convergence-log-log.svg" alt="Updated five-seed RAI and CoMotion convergence on the two spiral towers, Truss and Cube, compared against the dashed baseline curves from earlier in the post, published final-cost references and figure-extracted cuArms curves. Logarithmic time and cost axes." style="display:block;width:100%;">
+</figure>
+
+If we compare this to the results when writing this originally (the dashed lines), we can see how the changes to the planner lead to better convergence, and it is clear that the solutions found by the composite planner are both obtained faster and lower cost.
+Iin the most extreme cases, we do not even need the faster comotion collision backend to obtain better numbers than cuArms. 
+
+Summarizing, the planner here with the comotion backend is up to 28x faster (but also 3.5x slower on some scenes) to find the intitial solution, and up to 53x faster to the same cost.
+The final cost is in some cases 1.3x better, but does not reach the same cost on the welding scenes.
+
+The cost disparity might be explained by the fact that we do not optimize over skeltons.
+The fact that the composite planners are slower in some instances is down to the worse scaling with the number of robots.
