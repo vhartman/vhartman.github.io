@@ -378,17 +378,19 @@ Bold numbers always mark the best value per row.
 </div>
 
 #### Addendum 5.12.26: Comparison to published cuArms scenes {#cuarms-comparison}
-The code, and the scenes for cuArms are [now available](https://github.com/NVlabs/cuarms), and I spent some time comparing my planners to their results on their exact scenes.
-There are some details that had to be added in the planner, and in the problems that I added to the benchmark to be exactly the same:
+The code, and the scenes for cuArms are [now available](https://github.com/NVlabs/cuarms), and I spent some time{% include sidenote.html text='Mostly tokens, but also soem of my time actually.'%} setting up the scenes and comparing my planners to their results on their exact scenes.
+There are some details that had to be added in my planners and in the problems that I added to the benchmark to be exactly the same:
 - Cost: the cost that is reported below is the makespan:
 
   $$\sum_i \max_{r\in\mathcal R} \Delta t_r^{(i)},$$
 
-  i.e., very similar to what we report above in all our plots already, but to get an actual time, we compute
+  with
 
   $$\Delta t_r = \max_j \frac{\lvert q_{r,j} - q'_{r,j}\rvert}{v_{\max,j}},$$
 
-  where $$v_{\max}$$ are the per-joint velocity limits. Internally, cuArms optimizes makespan plus sum of robot completion times plus $$0.1\times$$ path distance, as we do, just with another weight.
+  where $$v_{\max}$$ are the per-joint velocity limits.
+  This is very similar but not exactly the same as what we report above in all our plots already.
+  Similar to my planners, internally, cuArms optimizes makespan plus sum of robot completion times plus $$0.1\times$$ path distance, just with another weight.
 
 - Similar to what we did in [WRAP](https://vhartmann.com/wrap.html), cuArms adds a pre-pick skill, respectively enforces a linear cartesian approach path to the pick position. We do this by adding a pre-pick pose that is simply offset from the grasp position.
 
@@ -396,16 +398,14 @@ There are some details that had to be added in the planner, and in the problems 
 
 - The scenes in cuArms add some dwell time at the pick and the place poses of the robots in order to close the grippers. We add this by adding a rest-mode that introduces a progress variable, which linearly progresses for the dwell time (0.2s for all scenes except for the welding scenes, where the dwell time is 0.5s). 
 
-Finally, in addition to the path planning problem, cuArms wraps the planning problem into a search over schedules. We omit this here, and run only the first skeleton for our planner, while reporting the cost that cuArms obtained by taking the best cost over all schedules (the cost reported in their github readme). {% include sidenote.html text='As I do not have a GPU available here, I can sadly not compare their code to my code.'%}
-
-Some resulting plans can be seen here:
+Finally, in addition to the path planning problem, cuArms wraps the planning problem into a search over schedules. We omit this here, and run only the first skeleton (the exact same skeleton that they also run as first skeleton) for our planner, while reporting the cost that cuArms obtained by taking the best cost over all schedules (the cost reported in their github readme). {% include sidenote.html text='As I do not have a GPU available here, I can sadly not run their code directly to ensure a fair comparison.'%}
+A selection of resulting plans can be seen here:{% include sidenote.html text='
+The keen observer will see here that the start positions and schedules are not the same as in the videos on the cuArms page.
+The videos on their website are comparisons to [ScheduleStream](https://schedulestream.github.io/), and not the exact scenes from the paper according to their readme.'%}
 
 {% include scenario-gallery.html clips=site.data.performance_scenarios.cuarms id="cuarms-scenario-video" label="cuArms scenarios" %}
 
-The keen observer will see here that the start positions and schedules are not the same as in the videos on the cuArms page.
-This is since the videos on the website are comparisons to [ScheduleStream](https://schedulestream.github.io/), and not the exact scenes from the paper according to their readme.
-
-The resulting curves for the comparison of my planner{% include sidenote.html text='There were some minor implementation details in informed sampling, and in shortcutting that gave much better convergence behavior. Planner at [this commit](https://github.com/vhartman/multirobot-pathplanning-benchmark/commit/5d03595495ac1e23c73f927b85b0cf8ee5812db9).'%} with cuArms on the cuArms scenes are below.
+The resulting curves for the comparison of my planner{% include sidenote.html text='In the time between publishing this blog post, and adding this addendum, there were some minor implementation details in informed sampling, and in shortcutting that gave much better convergence behavior. Planner at [this commit](https://github.com/vhartman/multirobot-pathplanning-benchmark/commit/5d03595495ac1e23c73f927b85b0cf8ee5812db9).'%} with cuArms on the cuArms scenes are below:
 
 <figure style="margin:1.5rem 0;">
 <img src="{{ site.url }}/assets/multi-robot-planning-but-faster/cuarms-benchmarks-convergence-log-log.svg" alt="Five-seed median and interquartile task makespan convergence on eight cuArms tabletop and RoboBallet welding scenes using single-skeleton CoMotion (0.12 m approach lifts, 0.2 s / 0.5 s dwell times), compared against cuArms README final makespans and first-solution times. Logarithmic time and makespan axes." style="display:block;width:100%;">
@@ -421,3 +421,10 @@ For completeness, I also added the updated curves of the current planner to the 
 </figure>
 
 If we compare this to the results when writing this originally (the dashed lines), we can see how the changes to the planner lead to better convergence, and it is clear that the solutions found by the composite planner are both obtained faster and lower cost.
+Iin the most extreme cases, we do not even need the faster comotion collision backend to obtain better numbers than cuArms. 
+
+Summarizing, the planner here with the comotion backend is up to 28x faster (but also 3.5x slower on some scenes) to find the intitial solution, and up to 53x faster to the same cost.
+The final cost is in some cases 1.3x better, but does not reach the same cost on the welding scenes.
+
+The cost disparity might be explained by the fact that we do not optimize over skeltons.
+The fact that the composite planners are slower in some instances is down to the worse scaling with the number of robots.
