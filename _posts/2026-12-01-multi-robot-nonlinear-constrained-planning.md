@@ -4,6 +4,7 @@ title: "Multi-robot multi-goal planning with nonlinear constraints"
 date: 2026-11-27 12:00:00 +0200
 # permalink: /faster-multi-robot-planning/
 categories: path-planning
+# unlisted: true
 # published: false
 ---
 
