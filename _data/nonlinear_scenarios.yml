@@ -1,0 +1,33 @@
+gallery:
+  - file: ur5-cabinet-stocking
+    title: Cabinet stocking
+    robots: 2
+    targets: 8
+  - file: husky-bimanual-stacking
+    title: Bimanual Husky
+    robots: 2
+    targets: 8
+  - file: ur5-three-arm-assembly-carry
+    title: Three-arm assembly
+    robots: 3
+    targets: 21
+  - file: carrier-sorting-upright
+    title: Carrier sorting
+    robots: 2
+    targets: 16
+  - file: ur5-panel-processing-batch
+    title: Panel processing
+    robots: 2
+    targets: 16
+  - file: rfl-upright-eight-obj
+    title: RFL upright
+    robots: 4
+    targets: 16
+  - file: dual-stick-maze-long
+    title: Dual-stick maze
+    robots: 2
+    targets: 8
+  - file: ur5-mixed-assembly-obstacles
+    title: Beam assembly
+    robots: 2
+    targets: 12
