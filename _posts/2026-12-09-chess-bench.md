@@ -35,7 +35,7 @@ Code for the benchmark presented in this post is [here](https://github.com/vhart
     <div class="demo-banner__title">Play against the robot</div>
     <div class="demo-banner__desc">There's a MuJoCo WASM version running in the browser if you want to play a game against a weak version of the robot yourself (or just watch two robots play).</div>
   </div>
-  <a class="demo-banner__btn" href="{{ '/assets/robot-chess-bench/demo/' | relative_url }}">Open demo</a>
+  <a class="demo-banner__btn" href="{{ '/robot-chess-bench/demo/' | relative_url }}">Open demo</a>
 </div>
 
 # The case for chess as robotic benchmark
