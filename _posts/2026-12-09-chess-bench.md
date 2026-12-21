@@ -1,7 +1,7 @@
 ---
 layout: post
 title:  "RobotChessBench: Can your robot play (bullet) chess?"
-date:   2026-12-08 12:00:00 +0200
+date:   2026-12-20 12:00:00 +0200
 permalink: /robot-chess-bench/
 # categories: path-planning
 ---
