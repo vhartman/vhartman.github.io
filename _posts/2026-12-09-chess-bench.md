@@ -28,7 +28,15 @@ But I think we are slowly getting there, especially with Generalist and Physical
 I am personally also guilty of producing robots that do slow things, and are only bearable to watch if you speed the video up.{% include sidenote.html text='I think - hope - that my work in the past is consistent with this world view. I think, looking back, I was often trying to get things to work reliably but also fast.'%}
 But I always found that a bit annoying, and I think people are overindexing on unlocking more capabilities, vs. the not-so-sexy job of getting things reliable and fast.
 
-Code for the benchmark presented in this post is [here](placeholder), and you can play one of the agents [here]().
+Code for the benchmark presented in this post is [here](placeholder).
+
+<div class="demo-banner">
+  <div class="demo-banner__body">
+    <div class="demo-banner__title">Play against the robot</div>
+    <div class="demo-banner__desc">There's a MuJoCo WASM version running in the browser if you want to play a game against a weak version of the robot yourself (or just watch two robots play).</div>
+  </div>
+  <a class="demo-banner__btn" href="{{ '/assets/robot-chess-bench/demo/' | relative_url }}">Open demo</a>
+</div>
 
 # The case for chess as robotic benchmark
 I wanted to make robots play chess since a while, but this never happened for a variety of reasons, sadly.{% include sidenote.html text='One of the reasons is that it is hard to publish.'%}
@@ -118,10 +126,10 @@ I also included the wrist camera, and the overhead view.
 
 In the benchmark, there are some simple baselines:
 - An agent that just tries to be reliable, e.g. not knocking any pieces over, and just moves some pieces quickly in order to avoid timing out. There's no sensible chess engine behind this baseline.
-- A very simple pick and place agent, that does not do any sophisticated planning/control or grasping. Instead, this agent just does the obvious end effector movements that places the gripper over the pieces, and approaches from the top to grab the piece. This also means that the agent will very likely just lose if a piece is knocked over since it will not be able to recover. It ends up at ~550 ELO due to this inability to fix errors.
+- A very simple pick and place agent, that does not do any sophisticated planning/control or grasping. Instead, this agent just does the obvious end effector movements which place the gripper over the pieces, and approaches from the top to grab the piece. This also means that the agent will very likely just lose if a piece is knocked over since it will not be able to recover. It ends up at ~550 ELO due to this inability to fix errors.
 - A slightly smarter open-loop trajectory baseline which plans smooth trajectories and recovers fallen pieces, but executes open-loop without tactile/F-T feedback. This works well (playing at ~1900 ELO) under a nominal environment, but performs worse (at ~1700 ELO) with higher servo lag and dynamics noise.
 
-In addition to these, there are also some stockfish-agents at different elo levels with 0-delay magic moves to anchor the ELO estimates. 
+In addition to these, there are also some Stockfish agents at different ELO levels with 0-delay magic moves to anchor the ELO estimates. 
 They get the ground truth board state, and the only needed time is their compute time to figure out the move.
 The pieces then magically teleport to the desired spot on the board.
 
@@ -129,16 +137,24 @@ The pieces then magically teleport to the desired spot on the board.
 
 I also spent some time hillclimbing this to have a robot policy that is actually very hard to beat.
 The result is that it plays at roughly 2500 ELO with ground truth observations, and at ~2000 ELO using only RGB-D observations.
-Swapping the Gemini Neon-built chess engine (that itself is at roughly 2500 ELO) for 3000 ELO stockfish, it plays at ~2700 ELO, so the robot-embodiment costs the engine roughly 300 ELO in both cases.
+Swapping the Gemini Neon-built chess engine (that itself is at roughly 2500 ELO) for 3000 ELO Stockfish, it plays at ~2700 ELO, so the robot-embodiment costs the engine roughly 300 ELO in both cases.
 
 How did we get there?
 The main 'breakthroughs' over time, and the main changes over the very simple pick-and-place agent were:
-- **better trajectories**: saving time in free space motions, e.g. through smooth paths, and avoiding zero-velocity corners
-- **prepositioning**: After a move, we can reduce the number of pieces that we might move next to only a couple - this means that we can preposition our end effector to reduce move time in the next turn.
+- **Better trajectories**: saving time in free space motions, e.g. through smooth paths, and avoiding zero-velocity corners.
+- **Prepositioning**: After a move, we can reduce the number of pieces that we might move next to only a couple - this means that we can preposition our end effector to reduce move time in the next turn.
 - **Better recovery** strategies: Once we move reasonably fast, ensuring that we can recover from knocked over pieces is the next most important objective, as the robot would spend a lot of time recovering, and re-attempting to upright pieces.
 - **Closed loop tracking**: When moving from the nominal ground truth environment with perfectly following robots and no deadtime, to a more realistic environment, open-loop execution of policies does not work anymore. Switching to closed-loop tracking brings accuracy back up and reduces the number of required recoveries.
 - **FT sensor**: In the noisy environment, the force-torque sensor in the gripper helps with reliability of grasps.
-- switching to a **faster robot**: should be obvious.
+- Switching to a **faster robot**: should be obvious (I switched from FANUC to KUKA Agilus).
+
+So how do all of these versions compare, and how did that change over the development time?
+I had them play a bunch of games against each other, and against the calibrated Stockfish magic-policies to see how they perform, and to get an estimate how good they are.
+I ran them on two different environment settings: the nominal one, and the one with more realistic parameters with delays etc.
+
+Here's the evolution of the ELO of the best agent over time at 60+1 bullet:
+
+<img src="{{ '/assets/robot-chess-bench/plots/plot_elo_evolution.svg' | relative_url }}" alt="ELO evolution over development generations in RealMed and Nominal 60+1 bullet" style="display:block;width:100%;margin:1em auto;">
 
 Below is a writeup of what brought the agent to this level that is a bit more detailed.
 
@@ -148,14 +164,14 @@ Below is a writeup of what brought the agent to this level that is a bit more de
 As in all optimization problems, the difficulties and challenges that need to be solved in getting a better agent changed over time, and changed with the removal of previous bottlenecks. 
 
 The initial chess engine that I used was a simple Python implementation at ~1500 ELO that was also fairly slow - thus it also cost us time every move in addition to not being great at chess.
-The second version was then compiling that to a faster C implementation, thereby enabling deeper search, and giving a ~2500 ELO engine.
+The second version was then compiling that to a faster C++ implementation, thereby enabling deeper search, and giving a ~2500 ELO engine.
 This moved the bottleneck back to the physical execution of moves.
 
 Initially, the main problem seemed to be speed in general - just optimizing away super simple and slow movements that took a lot of time each turn.
 This included stopping above pieces, instead of smoothly approaching them, and other things like lifting the pieces up way too high, or placing the captured pieces always in the box next to the board instead of just moving them off the board.
 
 Then, at some point, it became compute: computing movement was slow, and state estimation from pixels was slow.
-This was again solved by a bunch of performance optimization - not goign into detail here.
+This was again solved by a bunch of performance optimization - not going into detail here.
 
 After switching from the nominal environment to a more realistic one with noise and imperfect tracking, the most helpful thing was replacing the initial tracking controllers with better ones that accounted for the noise.
 This was partially enabled through adding sensor observations like a force/torque sensor at the end-effector, and a force sensor at the gripper.
@@ -164,7 +180,7 @@ I also tried an RL based tracking controller which worked well on some robots, a
 
 After that, the next thing I looked at was recovery behaviors: At this point, the main ELO differences were still caused by the agents timing out, and the main timeout issues were knocking over pieces, and not being able to reliably put them back upright.
 The scripted policies were slow and unreactive to pieces still moving while we were trying to grasp them - and thus just missed them sometimes, but still executed the scripted uprighting behavior.
-In addition, the robot often knocked over other pieces while uprighting the initially fallen one, leading to a endless loop.
+In addition, the robot often knocked over other pieces while uprighting the initially fallen one, leading to an endless loop.
 This was eventually replaced by a reactive controller that worked fairly well.
 I also briefly explored RL for the piece-recovery, but that did not yet turn up any gains over the improved classical version.
 
@@ -174,12 +190,12 @@ Some examples are: pre-positioning the arms, better endgames, even faster moveme
 
 #### Some LLM agents
 
-Since I intend this benchmark as benchmark for how well 'classical' LLMs do on robotics tasks that are not the typical 'dexterous' or finegrained manipulation tasks, I did also run some initial tests with Gemini and Deepseek.
+Since I intend this benchmark as benchmark for how well 'classical' LLMs do on robotics tasks that are not the typical 'dexterous' or fine-grained manipulation tasks, I did also run some initial tests with Gemini and DeepSeek.
 
 For time control, we do not yet do the harsh bullet time controls that I focused on for the classical robotics approach above: For the agents, I ran 10min+5s for non-thinking models, and 15min+15s for thinking models.
 
 I ran two different versions, as seen in the prompt below. 
-In one, they got vision only, in the other, they additionally got the legal moves.
+In one, they got vision only, in the other, they additionally got the board FEN and legal moves.
 
 <details markdown="1">
 <summary>Prompt for the agents</summary>
@@ -219,7 +235,7 @@ with those images attached
 </div>
 
 **2. Direct 3D Cartesian end-effector control harness (`vlm_ee`)**
-The prompt that the agents that control the physical agent get is
+The prompt that the agents that control the physical robot get is
 ```text
 SYSTEM:
 You control the white robot manipulator in ChessBench via 3D Cartesian end-effector target waypoints (`frame='world'`, meters). Output JSON `{"thought": "...", "waypoints": [{"pos": [x, y, z], "gripper": 0.0_or_1.0, "dwell_steps": 2}]}` to pick a piece, place it legally, and press your chess clock button.
@@ -244,60 +260,53 @@ With slightly different images, including the chess clock:
 
 They did not do too well.
 Common mistakes that happened were:
-- **Piece-identification and illegal moves** pure `Vision-Only` produced illegal-moves on up to 59% of turns (very dependent on the LLM though, some were fine, and only made illegal moves 17% of the time).
+- **Piece-identification and illegal moves:** pure `Vision-Only` produced illegal moves on up to 59% of turns (very dependent on the LLM though, some were fine, and only made illegal moves 17% of the time).
 - **Black-side perspective inversion:** Without giving a specific view for black when playing black, models often inverted files/ranks (`1↔8`).
 - **Bad at chess:** even when up a lot of material (>+20) against a random-move opponent, non-thinking VLMs ran into threefold repetitions and often did not deliver basic mates.
 
 There's a chance that some of those things could be fixed by a better prompt, or slightly different angles of the board as input.
 I also think that actual frontier models are likely better at chess in general, as indicated by the pure chess benchmark at [ChessBench](https://chessbench.ai/).
 
-I benchmarked Gemini xx, deepsek xx, xx, xx.
+I benchmarked Gemini Robotics-ER 2, Gemini 3.6 Flash, Gemini 3.5 Flash-Lite, DeepSeek-V4.1-Flash, and DeepSeek-V4-Pro (text-only).
 Some general observations about the performances:
-- the agents I ended up using were slow: 1.5-5.3s/call on Gemini and 10-24s/call on DeepSeek thinking. This is slower than a full physical robot move (~1.86s) which also includes the chess engine part. So as is, the latency alone stops the agents from playing bullet.
-- Using thinking vs. non-thinking makes a huge difference: thinking_level=low added +523 ELO on Gemini Robotics-ER 2 and +459 ELO on Gemini 3.6 Flash (I did not go higher than thinking=low, as this would add even more latency here).
+- The agents I ended up using were slow: 1.5-7s/call on Gemini and 10-24s/call on DeepSeek thinking. This is slower than a full physical robot move (~1.86s) which also includes the chess engine part. So as is, the latency alone stops the agents from playing bullet.
+- Using thinking vs. non-thinking makes a huge difference: `thinking_level=low` added +523 ELO on Gemini Robotics-ER 2 and +459 ELO on Gemini 3.6 Flash (I did not go higher than `thinking=low`, as this would add even more latency here).
 - Perception alone costs ~800 ELO: removing FEN + the legal move list drops `Gemini Robotics-ER 2 (think=low)` from ~1300 ELO down to ~500 ELO.
 
 Illustrating those observations, here's a latency vs. ELO plot that shows how thinking changes both the latency and the ELO:
 <img src="{{ '/assets/robot-chess-bench/plots/plot_vlm_grounding_and_thinking.svg' | relative_url }}" alt="Thinking vs. non-thinking VLM ELO and inference latency" style="display:block;width:100%;margin:1em auto;">
 
-Funnily enough, Deepseek V4 and Gemini 3.5 Flash Lite perform worse on chess playing when thinking.{% include sidenote.html text='There might be a lesson in this?'%}
-Additionally, the robotics model is the best at chess out of the compared ones, but I think that might have to do with the fact that it is one of the newer modesl, and the other Gemini models are fairly old.
+Funnily enough, DeepSeek-V4-Pro (Text) and Gemini 3.5 Flash-Lite perform worse on chess playing when thinking.{% include sidenote.html text='There might be a lesson in this?'%}
+Additionally, the robotics model is the best at chess out of the compared ones, but I think that might have to do with the fact that it is one of the newer models, and the other Gemini models are fairly old.
 
-Finally, I had an initial go (meaning that I ran some test scenarios, but did not yet make it play full games) at making gemini-robotics steer one of the robots by commanding cartesian ee-poses.
-This worked partially: It managed to do many moves correctly, including a capture, and moving the captured piece off board, but then also missed sometimes, and it did not recover when it missed (i.e. reeatedly tried to grasp in the same missing way).
-Further, when pieces were knocked over, they did not manage to upright them again.
+Finally, I had an initial go (meaning that I ran some test scenarios, but did not yet make it play full games) at making Gemini Robotics-ER 2 steer one of the robots by commanding cartesian ee-poses.
+This worked partially: It managed to do many moves correctly, including a capture, and moving the captured piece off board, but then also missed sometimes, and it did not recover when it missed (i.e. repeatedly tried to grasp in the same missing way).
+Further, when pieces were knocked over, it did not manage to upright them again.
 
-Here's some videos of gemini-robotics playing chess:
+Here's some videos of Gemini Robotics-ER 2 playing chess:
 
 {% include scenario-gallery.html clips=site.data.robot_chess_bench.vlm_gallery id="robot-chess-bench-vlm-gallery" label="Gemini Robotics-ER 2 end-effector control gallery" media_root="/assets/robot-chess-bench/videos/" %}
 
 #### Tournament performance
-So how do all of these agents compare, and how did that change over the development time?
-I had them play tournaments in different time controls to see how they perform against each other, and to get an estimate how good they are.
-I ran them on two different environment settings: the nominal one, and the one with more realistic parameters with delays etc.
-
-First, there is the evolution of the elo of the best agent over time at 60+1 bullet:
-
-<img src="{{ '/assets/robot-chess-bench/plots/plot_elo_evolution.svg' | relative_url }}" alt="ELO evolution over development generations in RealMed and Nominal 60+1 bullet" style="display:block;width:100%;margin:1em auto;">
-
-Then, we have a comparison of how the policies do on different robots, with different observations, and at different time controls:
+To the experiments: In addition to the ones visible above, I ran a bunch of tournaments/games, where the policies played against each other.
+We start with a comparison of how the policies do on different robots, with different observations, and at different time controls:
 <img src="{{ '/assets/robot-chess-bench/plots/plot_elo_by_time_control.svg' | relative_url }}" alt="ELO scaling across 30+0, 60+0, 60+1, and 300+5 time controls" style="display:block;width:100%;margin:1em auto;">
 
 As expected, the robots are better if they are not rushed - being less reliable is not an issue if you have more time.
-It is also visible that there is a significant difference between the robots: this could have to do with me just tuning the controllers better (which I tried to avoid), but I think the actual reason is higher speeds of the aAgilus, and it being stiffer.
-I want to note here as well that the performance of playing from ground truth is not massively better than the one with the state-estimation of the board from RGBD images.
+It is also visible that there is a significant difference between the robots: this could have to do with me just tuning the controllers better (which I tried to avoid), but I think the actual reason is higher speeds of the Agilus, and it being stiffer.
+I want to note here as well that the performance of playing from ground truth is not massively better than the one with the state-estimation of the board from RGB-D images.
 
-And finally, an overview over the best classical approaches, and how the VLMs do in comparison.
+And finally, an overview of the best classical approaches, and how the VLMs do in comparison.
 
 <img src="{{ '/assets/robot-chess-bench/plots/plot_vlm_elo_leaderboard.svg' | relative_url }}" alt="Frontier VLM leaderboard vs classical zero-GT RGB-D robotics" style="display:block;width:100%;margin:1em auto;">
 
-<details markdown="1">
+<details class="results-details" markdown="1">
 <summary>Full tournament tables</summary>
 
 ##### Privileged state (ground-truth poses, `RealMed`)
 
 | Policy | Engine | Robot | `30+0` | `60+1` | `300+5` | Move time (`60+1`) | Knocks/game |
-|---|---|---|---:|---:|---:|---:|---:|
+|:---|:---|:---|---:|---:|---:|---:|---:|
 | Apex v5 | SF3000 | Agilus | 1016 | 2749 | 2858 | 1.9 s | 0.1 |
 | Apex v5 | C++ | Agilus | 720 | 2566 | 2283 | 1.9 s | 0.1 |
 | Apex v5 | C++ | FANUC | 720 | 1872 | 2499 | 2.4 s | 1.3 |
@@ -306,11 +315,12 @@ And finally, an overview over the best classical approaches, and how the VLMs do
 | NeverTimeout | None | FANUC | 627 | 900 | 709 | 1.7 s | 0.3 |
 | Simple | Py | FANUC | — | 518 | — | 7.4 s | 0.0 |
 | Magic Apex *(ref)* | C++ | — | 2579 | 2579 | 2579 | 0.0 s | 0.0 |
+{: .results-table}
 
 ##### Partial observation & VLMs (zero ground-truth poses)
 
 | Agent | Mode | ELO | Time / move | Errors |
-|---|---|---:|---:|---:|
+|:---|:---|---:|---:|---:|
 | Agilus RGB-D + Wrist · SF3000 | Physical (`60+1`) | 2565 | 1.9 s | 0.6 kn/g |
 | Agilus RGB-D (Overhead) · C++ | Physical (`60+1`) | 2181 | 1.9 s | 0.7 kn/g |
 | Agilus RGB-D + Wrist · C++ | Physical (`60+1`) | 2057 | 1.9 s | 0.6 kn/g |
@@ -322,28 +332,32 @@ And finally, an overview over the best classical approaches, and how the VLMs do
 | DeepSeek-V4.1-Flash (think) | Vision + legals | 564 | 19.7 s | 28% illegal |
 | Robotics-ER 2 (think) | Vision-only | 470 | 7.0 s | 17% illegal |
 | DeepSeek-V4.1-Flash (no-think) | Vision-only | 319 | 1.5 s | 59% illegal |
+{: .results-table}
 
 </details>
 
-# Conclusion
-Use the benchmark, hillclimb it, and try to convince me that your favorite LLM is good at chess.
-I would like to see someone with creative approaches or a very good harness figure this out, and possibly also someone that has the ability to spend more on tokens to run a proper ablation.
-
-I do sadly not have the robots to test this out in reality, but I would be extremely happy to see this on a real robot system (sim is always easy!), and would be happy to help if someone set this up!
-
-Most of the stuff that I did is fairly classical robotics, and my personal belief is that the resulting policies are quite good now, and you will have a hard time beating them with generalist models.
-I think more specific trained policies for e.g., recovery behaviors have a very good chance to be better than the heuristics I did make up, and I will still be working on that a bit more.
-
-I think many people see it as a big advantage that generalist LLMs have is that they are generalists: You will have a relatively easy time deplying them to all kinds of settings, and they will deliver adequate performance in many cases.
-
-But I think people are missing that the agent/VLA/world model is not competing against a dumb baseline in many cases.
-In many settings you are competing against a working (and heavily tuned) classical solution, and even though I spent some time optimizing this classical stack here, it was very simple with the help of coding agents, and so 'generality' of your agent is not the best selling point if you can just vibe your way to a very good working classic specialist robot policy.
 
 #### Limitations
 There is the obvious limitation that there are no psychological games against your opponent going on here.
 In classical chess against humans, you can try to bring your opponent out of his preparation by playing possibly suboptimal but unexpected moves.
 That being said, this does not really work for chess engines that do not have feelings.
 
-The policies are not really aware of time beyond prefering fast moves in the end-game/time-scramble.
+The policies are not really aware of time beyond preferring fast moves in the end-game/time-scramble.
 I think a proper game-theoretic approach can still win here over the agents that are there now.
-You can play for time if you are down material- the agents will never do that (yet).
+You can play for time if you are down material - the agents will never do that (yet).
+
+
+# Conclusion
+
+Most of the stuff that I did is fairly classical robotics, and my personal belief is that the resulting policies are quite good now, and you will have a hard time beating them with generalist models.
+I think more specific trained policies for e.g., recovery behaviors have a very good chance to be better than the heuristics I did make up, and I will still be working on that a bit more.
+
+I think a big advantage many people see in generalist LLMs is that they are generalists: You will have a relatively easy time deploying them to all kinds of settings, and they will deliver adequate performance in many cases.
+
+But I think people are missing that the agent/VLA/world model is not competing against a dumb baseline in many cases.
+In many settings you are competing against a working (and heavily tuned) classical solution, and even though I spent some time optimizing this classical stack here, it was very simple with the help of coding agents, and so 'generality' of your agent is not the best selling point if you can just vibe your way to a very good working classic specialist robot policy.
+
+Use the benchmark, hillclimb it, and try to convince me that your favorite LLM is good at chess.
+I would like to see someone with creative approaches or a very good harness figure this out, and possibly also someone that has the ability to spend more on tokens to run a proper ablation.
+
+I do sadly not have the robots to test this out in reality, but I would be extremely happy to see this on a real robot system (sim is always easy!), and would be happy to help if someone set this up!
