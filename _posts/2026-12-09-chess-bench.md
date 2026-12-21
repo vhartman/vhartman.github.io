@@ -28,7 +28,7 @@ But I think we are slowly getting there, especially with Generalist and Physical
 I am personally also guilty of producing robots that do slow things, and are only bearable to watch if you speed the video up.{% include sidenote.html text='I think - hope - that my work in the past is consistent with this world view. I think, looking back, I was often trying to get things to work reliably but also fast.'%}
 But I always found that a bit annoying, and I think people are overindexing on unlocking more capabilities, vs. the not-so-sexy job of getting things reliable and fast.
 
-Code for the benchmark presented in this post is [here](placeholder).
+Code for the benchmark presented in this post is [here](https://github.com/vhartman/robotchessbench).
 
 <div class="demo-banner">
   <div class="demo-banner__body">
