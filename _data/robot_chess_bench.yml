@@ -1,0 +1,30 @@
+gallery:
+  - file: agile-captures
+    title: Agile captures
+    meta: "Agilus GT (60+1)"
+  - file: knock-and-recovery
+    title: Knock & recovery
+    meta: "Fallen piece upright"
+  - file: rgbd-dotfree
+    title: Zero-GT RGB-D
+    meta: "Overhead + wrist cam"
+  - file: hyperbullet
+    title: Hyperbullet
+    meta: "30+0 time scramble"
+  - file: physx5-transfer
+    title: PhysX 5 transfer
+    meta: "SAPIEN 3 zero-shot"
+  - file: openloop-failure
+    title: Open-loop failure
+    meta: "RealMed lag drift"
+
+vlm_gallery:
+  - file: gemini-ee-think
+    title: Gemini EE (9/9)
+    meta: "Robotics-ER 2 think"
+  - file: gemini-ee-minimal
+    title: Gemini EE (miss)
+    meta: "No-think grasp loop"
+  - file: gemini-ee-long
+    title: Gemini EE (drift)
+    meta: "24-call stress test"

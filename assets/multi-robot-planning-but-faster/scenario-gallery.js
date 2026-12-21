@@ -12,9 +12,10 @@ document.querySelectorAll('[data-scenario-gallery]').forEach(gallery => {
     video.pause();
     video.poster = choice.dataset.poster;
     video.src = choice.href;
-    video.setAttribute('aria-label', `${choice.dataset.title}, ${choice.dataset.robots} robots, ${choice.dataset.targets} targets`);
+    const meta = choice.dataset.meta || `${choice.dataset.robots} robots · ${choice.dataset.targets} targets`;
+    video.setAttribute('aria-label', `${choice.dataset.title}, ${meta}`);
     captionTitle.textContent = choice.dataset.title;
-    captionMeta.textContent = `${choice.dataset.robots} robots · ${choice.dataset.targets} targets`;
+    captionMeta.textContent = meta;
     choices.forEach(item => item.removeAttribute('aria-current'));
     choice.setAttribute('aria-current', 'true');
     play();
